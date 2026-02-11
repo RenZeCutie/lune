@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lune OS | Member Portal</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: '#D4AF37',
+                        darkBg: '#050505',
+                    },
+                    fontFamily: {
+                        oswald: ['Oswald', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* --- 1. GLOBAL UI & FONTS --- */
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@200;400;700&display=swap');
+        
+        body { 
+            background-color: #050505; 
+            color: #D4AF37; 
+            font-family: 'Segoe UI', 'Oswald', sans-serif; 
+            overflow: hidden;
+        }
+
+        /* --- 2. GLASSMORPHISM --- */
+        .glass { 
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px); 
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* --- 3. ANIMATIONS --- */
+        #mainLogoContainer { 
+            position: fixed; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); 
+            transition: all 1.5s cubic-bezier(0.85, 0, 0.15, 1); 
+            z-index: 1000;
+        }
+
+        @keyframes pulse-gold { 
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+            100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.6; }
+        }
+        .animate-pulse-gold { animation: pulse-gold 4s infinite alternate; }
+
+        /* Custom scrollbar for small elements */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.2); border-radius: 10px; }
+    </style>
+</head>
+
+<body>
+    <!-- Splash Screen Elements -->
+    <!-- Cursor glow effect for mouse interaction -->
+    <div id="cursorGlow" class="fixed top-0 left-0 w-[400px] h-[400px] rounded-full pointer-events-none z-1 opacity-0 transition-opacity duration-1000 bg-[radial-gradient(circle,rgba(212,175,55,0.12)_0%,rgba(212,175,55,0)_70%)] -translate-x-1/2 -translate-y-1/2"></div>
+
+    <!-- Animated starfield background -->
+    <canvas id="starCanvas" class="fixed inset-0 z-0 pointer-events-none"></canvas>
+
+    <!-- Background overlay for splash screen -->
+    <div id="splashBackground" class="fixed inset-0 bg-darkBg transition-opacity duration-1000"></div>
+
+    <!-- Main logo container with animation -->
+    <div id="mainLogoContainer" class="flex flex-col items-center">
+        <!-- Pulsing background circle -->
+        <div class="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] rounded-full border border-gold/10 shadow-[0_0_80px_rgba(212,175,55,0.3)] animate-pulse-gold z-[-1]"></div>
+        <!-- Main logo image -->
+        <img src="../SS/LOG-IN PAGE/logomain.png" alt="Logo" class="w-48 drop-shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+        <!-- Logo text that fades in -->
+        <img id="logoText" src="../SS/LOG-IN PAGE/logo.png" alt="Text" class="w-32 mt-4 opacity-0 transition-opacity duration-[2000ms] delay-1000">
+    </div>
+
+    <!-- Main Dashboard Container -->
+    <div id="memberDashboard" class="relative w-screen h-screen opacity-0 invisible transition-opacity duration-[1500ms] delay-1000 z-10">
+
+        <!-- Sidebar Navigation -->
+        <aside class="absolute left-0 top-0 w-[260px] h-full border-r border-gold/20 p-[30px] flex flex-col glass bg-black/60">
+            <!-- Spacer for logo positioning -->
+            <div class="h-[180px]"></div>
+            <!-- Navigation menu (currently empty) -->
+            <nav class="flex-grow space-y-6"></nav>
+            <!-- Logout button -->
+            <button onclick="window.location.href='../SS/LOG-IN PAGE/index.html'" class="w-full border border-gold py-2 text-[10px] tracking-[0.3em] hover:bg-gold hover:text-black transition-all duration-300 uppercase">
+                Terminate Session
+            </button>
+        </aside>
+
+        <!-- Random Notes Section -->
+        <div class="absolute random notes left-[300px] top-[600px] w-[935px] h-[50px] glass border border-yellow-500/20 rounded-2xl shadow-2xl overflow-hidden group">
+            <!-- Gradient overlay -->
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+            <!-- Note text -->
+            <div class="absolute bottom-4 left-0 w-full text-center text-[10px] tracking-widest text-gold uppercase">SPECIAL NOTE FROM THE PINAKA POGING FULL-STACK DEVELOPER 0~0 GANDA NG GIRLFRIEND KO</div>
+        </div>
+
+        <!-- Member Identity Card -->
+        <div class="absolute left-[10px] top-[275px] w-[240px] h-[200px] glass border border-gold/20 p-8 rounded-2xl shadow-2xl">
+            <h2 class="text-[12px] tracking-[0.4em] font-light text-center text-gold/80 uppercase mb-4">Member Identity</h2>
+            <div class="space-y-2 font-light text-[9px] text-white/60">
+                <p class="flex justify-between items-center">NAME:
+                    <span id="memberName" class="text-green-500 uppercase cursor-pointer hover:text-gold transition-colors" onclick="editMemberName()" title="Click to edit">Loading...</span>
+                </p>
+                <p class="flex justify-between">STATUS: <span id="memberStatus" class="uppercase">Loading...</span></p>
+                <p class="flex justify-between">GMAIL: <span id="memberEmail" class="text-white text-[8px]">Loading...</span></p>
+                <p class="flex justify-between">MEMBERSHIP: <span id="memberMembership" class="text-white uppercase">Loading...</span></p>
+            </div>
+        </div>
+
+        <!-- Name Edit Modal -->
+        <div id="nameEditModal" class="fixed inset-0 z-[1002] flex items-center justify-center bg-black/90 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+            <div class="glass border border-gold/30 rounded-2xl p-6 w-[300px]">
+                <h3 class="text-[11px] tracking-[0.3em] text-gold/80 uppercase mb-4 text-center">Edit Display Name</h3>
+                <input type="text" id="nameEditInput" class="w-full bg-black/60 border border-gold/40 text-white text-[11px] px-3 py-2 rounded-lg focus:outline-none focus:border-gold mb-4" placeholder="Enter new name">
+                <div class="flex gap-2">
+                    <button onclick="saveNewName()" class="flex-1 border border-gold bg-gold text-black py-2 text-[9px] tracking-[0.2em] uppercase hover:bg-white transition-all duration-300">Save</button>
+                    <button onclick="closeNameModal()" class="flex-1 border border-gold/50 text-gold py-2 text-[9px] tracking-[0.2em] uppercase hover:bg-gold hover:text-black transition-all duration-300">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Streak Widget -->
+<div class="absolute left-[300px] top-[40px] w-[200px] h-[220px] glass border border-yellow-500/20 rounded-2xl shadow-2xl overflow-hidden group">
+    <img src="STREAK.png" alt="Streak" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+    
+    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+    
+<div id="active-streak-text" class="absolute bottom-4 left-0 w-full text-center text-[10px] tracking-widest text-gold uppercase">Loading...</div>
+</div>
+
+        <!-- Live Occupancy Widget -->
+        <div class="absolute left-[540px] top-[40px] w-[160px] h-[220px] glass border border-gold/20 p-3 rounded-2xl text-center shadow-2xl flex flex-col items-center">
+            <h2 class="text-[0.55rem] tracking-[0.3em] font-light text-gold/80 uppercase mt-1">Live Occupancy</h2>
+            <!-- Circular progress indicator -->
+            <div class="relative w-[85px] h-[85px] mt-3">
+                <svg class="-rotate-90 w-full h-full">
+                    <circle cx="42.5" cy="42.5" r="38" class="fill-none stroke-white/5" stroke-width="5"></circle>
+                    <circle cx="42.5" cy="42.5" r="38" id="occupancyCircle"
+                            class="fill-none stroke-gold transition-all duration-[1500ms] ease-in-out"
+                            stroke-width="5" stroke-dasharray="238.7" stroke-dashoffset="238.7" stroke-linecap="round"></circle>
+                </svg>
+                <!-- Occupancy percentage text -->
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-lg font-light text-white">
+                    <span id="occupancyText">0</span>%
+                </div>
+            </div>
+            <!-- Time and date display -->
+            <div class="w-full mt-auto mb-1 pt-2 border-t border-gold/10">
+                <div id="timeDisplay" class="text-[0.8rem] text-white font-medium tracking-[0.15em]">--:-- --</div>
+                <div id="dateDisplay" class="text-[0.45rem] text-gold/40 font-mono tracking-tighter uppercase">--/--/----</div>
+            </div>
+        </div>
+
+        <!-- Calendar Widget -->
+<div class="absolute left-[740px] top-[40px] w-[500px] h-[265px] glass border border-gold/20 p-6 rounded-2xl shadow-2xl flex flex-col">
+    <div class="flex justify-between items-end mb-4 border-b border-gold/30 pb-2">
+        <div id="calMonth" class="text-3xl font-light tracking-[0.2em] text-gold uppercase">Loading...</div>
+        <div id="calYear" class="text-xl font-mono opacity-30 text-white">2026</div>
+    </div>
+    
+    <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center text-[10px] flex-grow">
+        </div>
+    
+    <div class="mt-2 text-[0.5rem] text-gold/30 uppercase tracking-[0.4em] text-right">System_Calendar_memagawa</div>
+</div>
+
+<style>/* The Dot Indicator */
+.has-workout::after {
+    content: '';
+    display: block;
+    width: 4px;
+    height: 4px;
+    background-color: #D4AF37; /* Your signature gold */
+    border-radius: 50%;
+    margin: 2px auto 0;
+    box-shadow: 0 0 5px rgba(212, 175, 55, 0.8);
+}</style>
+
+        <!-- Progress Tracking Widget -->
+ <div class="absolute left-[300px] top-[300px] w-[400px] glass border border-gold/20 p-8 rounded-2xl text-center shadow-2xl">
+    <div class="flex justify-between items-center mb-6">
+        <h2 class="text-xs tracking-[0.4em] font-light text-gold/80 uppercase">Progress Tracking</h2>
+        <button onclick="updateMetrics()" class="border border-gold/50 text-gold px-3 py-1 rounded-full text-[10px] hover:bg-gold hover:text-black transition-all duration-300 uppercase tracking-widest">Update</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-4">
+        <div class="flex flex-col gap-3">
+            <div class="bg-white/[0.03] p-3 border border-white/5 rounded-lg">
+                <label class="block text-[9px] text-gray-500 tracking-tighter mb-1 uppercase text-left">Height (FT)</label>
+                <input type="number" id="mHeight" value="5.7" min="3" max="8" step="0.1" 
+                    class="bg-transparent border-b border-gold/40 w-full text-xl font-light text-white text-center focus:outline-none">
+            </div>
+            <div class="bg-white/[0.03] p-3 border border-white/5 rounded-lg">
+                <label class="block text-[9px] text-gray-400 tracking-tighter mb-1 uppercase text-left">Weight (KG)</label>
+                <input type="number" id="mWeight" value="70" min="30" max="300" step="0.1" 
+                    class="bg-transparent border-b border-gold/40 w-full text-xl font-light text-white text-center focus:outline-none">
+            </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+            <div class="bg-gold/5 p-3 border border-gold/10 rounded-lg flex flex-col justify-center h-full">
+                <label class="text-[9px] text-gold/70 tracking-widest uppercase mb-1">Body Fat %</label>
+                <div id="mBodyFat" class="text-xl font-light text-white">--%</div>
+            </div>
+            <div class="bg-gold/5 p-3 border border-gold/10 rounded-lg flex flex-col justify-center h-full">
+                <label class="text-[9px] text-gold/70 tracking-widest uppercase mb-1">Lean Mass</label>
+                <div id="mLeanMass" class="text-xl font-light text-white">--</div>
+            </div>
+        </div>
+    </div>
+</div>
+        
+
+        <!-- System Announcements Banner Slider -->
+        <div class="absolute left-[740px] top-[340px] w-[500px] h-[230px] glass border border-gold/20 rounded-2xl shadow-2xl overflow-hidden group cursor-pointer" onclick="openBannerPopup()">
+            <!-- Banner image track -->
+            <div id="bannerTrack" class="flex w-full h-full transition-transform duration-1000 ease-in-out"></div>
+            <!-- Gradient overlay -->
+            <div class="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/80 via-transparent to-black/20"></div>
+            <!-- Status indicator -->
+            <div class="absolute top-4 left-6 flex items-center gap-2 pointer-events-none">
+                <div class="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></div>
+                <span class="text-[0.6rem] tracking-[0.4em] text-gold/80 uppercase font-light">System Announcements</span>
+            </div>
+            <!-- Dots indicator -->
+            <div id="bannerDots" class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 pointer-events-none"></div>
+        </div>
+
+    </div>
+
+    <!-- Banner Popup Lightbox -->
+    <div id="bannerPopup" class="fixed inset-0 z-[1001] flex items-center justify-center bg-black/90 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-500">
+        <div id="popupContent" class="relative w-[90vw] max-w-[1200px] h-[70vh] rounded-3xl overflow-hidden transform scale-75 transition-all duration-500">
+
+            <!-- Popup image track -->
+            <div id="popupTrack" class="flex w-full h-full transition-transform duration-1000"></div>
+
+            <!-- Close button -->
+            <button onclick="closeBannerPopup(event)" class="absolute top-6 right-6 w-12 h-12 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-6 h-6 transition-transform duration-300 group-hover:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <!-- Previous button -->
+            <button onclick="prevPopupImage(event)" class="absolute left-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-7 h-7 transition-transform duration-300 group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+
+            <!-- Next button -->
+            <button onclick="nextPopupImage(event)" class="absolute right-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-7 h-7 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+
+            <!-- Popup dots indicator -->
+            <div id="popupDots" class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3 z-10"></div>
+
+        </div>
+    </div>
+
+    <script>
+        /* --- 0. SUPABASE CONFIGURATION --- */
+        const SUPABASE_URL = 'https://urjktkgiskdrbnbraeyu.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyamt0a2dpc2tkcmJuYnJhZXl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0ODU4NjUsImV4cCI6MjA4NTA2MTg2NX0.pNGwa2vGQVJXR7mUwRuQ7VfLw_Y8j6h3dtHdIVO7Vgk';
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Store current user data
+        let currentUser = null;
+
+        /* --- 1. EDITABLE SETTINGS --- */
+        const BANNER_IMAGES = [
+            "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200",
+            "https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=1200",
+            "https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200"
+        ];
+        const LOGO_DESTINATION = { top: "5px", left: "130px", scale: "0.55" };
+
+        /* --- 2. ENTRANCE & SPLASH LOGIC --- */
+        window.onload = async () => {
+            setTimeout(async () => {
+                document.getElementById('splashBackground').style.opacity = '0';
+                const logo = document.getElementById('mainLogoContainer');
+                logo.style.top = LOGO_DESTINATION.top;
+                logo.style.left = LOGO_DESTINATION.left;
+                logo.style.transform = `translate(-50%, 0) scale(${LOGO_DESTINATION.scale})`;
+
+                document.getElementById('logoText').style.opacity = '1';
+                const dash = document.getElementById('memberDashboard');
+                dash.classList.remove('invisible', 'opacity-0');
+                dash.classList.add('opacity-100');
+                
+                // Init occupancy UI with example value
+                updateOccupancyUI(1);
+                startClock();
+
+                // Load member identity from database
+                await loadMemberIdentity();
+            }, 1000);
+        };
+async function loadMemberIdentity() {
+    try {
+        // 1. Get authenticated user
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+        
+        if (authError || !user) {
+            console.error('Auth error:', authError);
+            document.getElementById('memberName').textContent = 'AUTH ERROR';
+            return;
+        }
+
+        // --- CALENDAR & STREAK SYNC ---
+        // These MUST be called here so they have access to user.id
+        await fetchMonthlyStreak(user.id);  // Updates your "2 STREAK" display
+        await syncCalendarWithLogs(user.id); // Fetches the 2 logs from your DB
+
+        // 2. Fetch profile from 'users' table
+        const { data: userData, error: userError } = await supabaseClient
+            .from('users')
+            .select('full_name, email') 
+            .eq('user_id', user.id)
+            .single();
+
+        if (userError) {
+            console.error('User data error:', userError);
+            document.getElementById('memberName').textContent = 'PROFILE NOT FOUND';
+            return;
+        }
+
+        // 3. Store data locally & Update UI
+        currentUser = { ...user, profile: userData };
+        document.getElementById('memberName').textContent = userData.full_name || 'Unknown User';
+        document.getElementById('memberEmail').textContent = userData.email || user.email;
+        
+        // Status & Membership
+        const statusEl = document.getElementById('memberStatus');
+        statusEl.textContent = 'ACTIVE';
+        statusEl.className = 'text-green-500 uppercase';
+
+        const membershipEl = document.getElementById('memberMembership');
+        membershipEl.textContent = 'REGULAR';
+        membershipEl.className = 'text-white uppercase';
+
+    } catch (err) {
+        console.error('Critical Error:', err);
+    }
+}
+
+// 2. MODAL CONTROLS (Defined at top level so HTML onclick can see them)
+function editMemberName() {
+    if (!currentUser) {
+        console.error("No user logged in");
+        return;
+    }
+    const modal = document.getElementById('nameEditModal');
+    const input = document.getElementById('nameEditInput');
+    
+    // Set current name in input
+    input.value = document.getElementById('memberName').textContent;
+    
+    // Show modal
+    modal.classList.replace('opacity-0', 'opacity-100');
+    modal.classList.replace('pointer-events-none', 'pointer-events-auto');
+    input.focus();
+}
+
+function closeNameModal() {
+    const modal = document.getElementById('nameEditModal');
+    modal.classList.replace('opacity-100', 'opacity-0');
+    modal.classList.replace('pointer-events-auto', 'pointer-events-none');
+}
+
+// 3. DATABASE UPDATE
+async function saveNewName() {
+    const nameInput = document.getElementById('nameEditInput');
+    const newName = nameInput.value.trim();
+
+    if (!newName || !currentUser) {
+        alert('Please enter a valid name');
+        return;
+    }
+
+    try {
+        const { error } = await supabaseClient
+            .from('users')
+            .update({ full_name: newName })
+            .eq('user_id', currentUser.id);
+
+        if (error) throw error;
+
+        // Success! Update the UI and local state
+        currentUser.profile.full_name = newName;
+        document.getElementById('memberName').textContent = newName;
+        
+        console.log("Name updated to:", newName);
+        closeNameModal();
+
+    } catch (err) {
+        console.error('Update failed:', err.message);
+        alert('Failed to update: ' + err.message);
+    }
+}
+
+/* --- END OF MEMBER IDENTITY FUNCTIONS --- */
+        /* --- 3. BANNER SLIDER LOGIC --- */
+        let currentSlide = 0;
+        let popupSlide = 0;
+
+        function initSlider() {
+            const track = document.getElementById('bannerTrack');
+            const pTrack = document.getElementById('popupTrack');
+            const dots = document.getElementById('bannerDots');
+            const pDots = document.getElementById('popupDots');
+
+            BANNER_IMAGES.forEach((url, i) => {
+                // Banner thumbnails
+                const img = document.createElement('div');
+                img.className = "min-w-full h-full bg-cover bg-center";
+                img.style.backgroundImage = `url('${url}')`;
+                track.appendChild(img.cloneNode(true));
+
+                // Popup images
+                const popupImg = document.createElement('div');
+                popupImg.className = "min-w-full h-full bg-cover bg-center";
+                popupImg.style.backgroundImage = `url('${url}')`;
+                pTrack.appendChild(popupImg);
+
+                // Banner dots
+                const dot = document.createElement('div');
+                dot.className = `w-1.5 h-1.5 rounded-full border border-gold/50 transition-all duration-300 ${i === 0 ? 'bg-gold w-4' : 'bg-white/20'}`;
+                dots.appendChild(dot.cloneNode(true));
+
+                // Popup dots
+                const pDot = document.createElement('div');
+                pDot.className = `w-2 h-2 rounded-full border border-gold/50 transition-all duration-300 cursor-pointer hover:bg-gold/50 ${i === 0 ? 'bg-gold w-6' : 'bg-white/20'}`;
+                pDot.onclick = (e) => { 
+                    e.stopPropagation(); 
+                    goToPopupSlide(i); 
+                };
+                pDots.appendChild(pDot);
+            });
+        }
+
+        // Auto-rotate banner
+        setInterval(() => {
+            currentSlide = (currentSlide + 1) % BANNER_IMAGES.length;
+            document.getElementById('bannerTrack').style.transform = `translateX(-${currentSlide * 100}%)`;
+            updateBannerDots();
+        }, 4000);
+
+        function updateBannerDots() {
+            const dots = document.querySelectorAll('#bannerDots > div');
+            dots.forEach((dot, i) => {
+                if (i === currentSlide) {
+                    dot.className = 'w-4 h-1.5 rounded-full border border-gold/50 bg-gold transition-all duration-300';
+                } else {
+                    dot.className = 'w-1.5 h-1.5 rounded-full border border-gold/50 bg-white/20 transition-all duration-300';
+                }
+            });
+        }
+
+        function updatePopupDots() {
+            const dots = document.querySelectorAll('#popupDots > div');
+            dots.forEach((dot, i) => {
+                if (i === popupSlide) {
+                    dot.className = 'w-6 h-2 rounded-full border border-gold/50 bg-gold transition-all duration-300 cursor-pointer hover:bg-gold/50';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full border border-gold/50 bg-white/20 transition-all duration-300 cursor-pointer hover:bg-gold/50';
+                }
+            });
+        }
+
+        function goToPopupSlide(index) {
+            popupSlide = index;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        function openBannerPopup() {
+            // Sync popup with current banner slide
+            popupSlide = currentSlide;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+
+            const p = document.getElementById('bannerPopup');
+            p.classList.replace('opacity-0', 'opacity-100');
+            p.classList.replace('pointer-events-none', 'pointer-events-auto');
+            document.getElementById('popupContent').classList.replace('scale-75', 'scale-100');
+        }
+
+        function closeBannerPopup(e) {
+            e.stopPropagation();
+            const p = document.getElementById('bannerPopup');
+            p.classList.replace('opacity-100', 'opacity-0');
+            p.classList.replace('pointer-events-auto', 'pointer-events-none');
+            document.getElementById('popupContent').classList.replace('scale-100', 'scale-75');
+        }
+
+        function nextPopupImage(e) {
+            e.stopPropagation();
+            popupSlide = (popupSlide + 1) % BANNER_IMAGES.length;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        function prevPopupImage(e) {
+            e.stopPropagation();
+            popupSlide = (popupSlide - 1 + BANNER_IMAGES.length) % BANNER_IMAGES.length;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        // Keyboard controls for popup
+        document.addEventListener('keydown', (e) => {
+            const popup = document.getElementById('bannerPopup');
+            const isOpen = popup.classList.contains('opacity-100');
+            
+            if (isOpen) {
+                if (e.key === 'Escape') closeBannerPopup(e);
+                if (e.key === 'ArrowRight') nextPopupImage(e);
+                if (e.key === 'ArrowLeft') prevPopupImage(e);
+            }
+        });
+
+        /* --- 4. VISUAL ENGINE (STARS & GLOW) --- */
+        // Canvas and context for starfield animation
+        const canvas = document.getElementById('starCanvas');
+        const ctx = canvas.getContext('2d');
+        // Cursor glow element
+        const glow = document.getElementById('cursorGlow');
+        // Mouse position variables for glow tracking
+        let mX = 0, mY = 0, bX = 0, bY = 0;
+
+        // Track mouse movement to position glow effect
+        window.addEventListener('mousemove', (e) => {
+            mX = e.clientX;
+            mY = e.clientY;
+            glow.style.opacity = "1";
+        });
+
+        // Animate cursor glow with smooth following
+        function animateGlow() {
+            // Smooth interpolation for glow position
+            bX += (mX - bX) * 0.08;
+            bY += (mY - bY) * 0.08;
+            glow.style.left = bX + 'px';
+            glow.style.top = bY + 'px';
+            requestAnimationFrame(animateGlow);
+        }
+
+        // Array to store star objects
+        let stars = [];
+
+        // Initialize starfield with random positions and properties
+        function initStars() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            // Create 120 stars with random x, y, size, velocity, and opacity
+            stars = Array.from({length: 120}, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                s: Math.random() * 1.5, // size
+                v: Math.random() * 0.4 + 0.1, // velocity
+                o: Math.random() // opacity
+            }));
+        }
+
+        // Continuously draw and animate stars
+        function drawStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#D4AF37"; // Gold color for stars
+            stars.forEach(p => {
+                ctx.globalAlpha = p.o;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2);
+                ctx.fill();
+                // Move star up, reset to bottom if off-screen
+                p.y -= p.v;
+                if (p.y < 0) p.y = canvas.height;
+            });
+            requestAnimationFrame(drawStars);
+        }
+
+        /* --- 5. UTILITY FUNCTIONS (CLOCK & OCCUPANCY) --- */
+
+        // Start real-time clock display
+        function startClock() {
+            const t = document.getElementById('timeDisplay');
+            const d = document.getElementById('dateDisplay');
+            setInterval(() => {
+                const now = new Date();
+                // Update time in HH:MM format
+                t.innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                // Update date in DD/MM/YYYY format
+                d.innerText = now.toLocaleDateString('en-GB');
+            }, 1000);
+        }
+
+        
+        async function fetchMonthlyStreak() {
+    console.log("--- STARTING STREAK CHECK ---");
+    
+    try {
+        // 0. Ensure we have a logged-in user
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        if (!user) {
+            console.warn("No user logged in");
+            return;
+        }
+
+        const now = new Date();
+        const monthName = now.toLocaleString('default', { month: 'long' }).toUpperCase();
+        // Use YYYY-MM-DD format to match your DB 'date' column
+        const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+
+        // 1. Query 'workout_logs' using the 'date' column
+        const { count, error } = await supabaseClient
+            .from('workout_logs') 
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', user.id)
+            .gte('date', firstDay); 
+
+        // 2. Log any errors
+        if (error) {
+            console.error("SUPABASE ERROR:", error.message);
+            document.getElementById('active-streak-text').innerText = "DB ERROR";
+            return;
+        }
+
+        console.log("Count found:", count);
+
+        // 3. Update the UI
+        const element = document.getElementById('active-streak-text');
+        if (element) {
+            element.innerText = `${monthName} : ${count || 0} STREAK`;
+        }
+
+    } catch (err) {
+        console.error("System Error:", err);
+    }
+}
+
+// Call this function when the page loads
+document.addEventListener('DOMContentLoaded', fetchMonthlyStreak);
+
+        // Update occupancy circular progress indicator
+        function updateOccupancyUI(percent) {
+            const circle = document.getElementById('occupancyCircle');
+            const circumference = 238.7; // Pre-calculated circle circumference
+            // Calculate stroke offset based on percentage
+            circle.style.strokeDashoffset = circumference - (percent / 100) * circumference;
+            // Update percentage text
+            document.getElementById('occupancyText').innerText = percent;
+        }
+
+        // Placeholder for metrics update functionality
+ // --- NEW FUNCTION: Load data on page start ---
+async function loadLastMetrics() {
+    try {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        if (!user) return;
+
+        // Query the most recent record based on date or ID
+        const { data, error } = await supabaseClient
+            .from('body_metrics')
+            .select('*')
+            .eq('user_id', user.id)
+            .order('date_recorded', { ascending: false }) // Get newest first
+            .limit(1)
+            .single();
+
+        if (error && error.code !== 'PGRST116') throw error; // PGRST116 means no rows found (not a real error)
+
+        if (data) {
+            // 1. Populate the Input Fields so the user sees their last height/weight
+            document.getElementById('mHeight').value = data.height_ft || 5.7;
+            document.getElementById('mWeight').value = data.weight_kg || 70;
+
+            // 2. Populate the Display Cards with saved data
+            document.getElementById('mBodyFat').innerText = data.body_fat_percent.toFixed(1) + "%";
+            document.getElementById('mLeanMass').innerText = data.muscle_mass_kg.toFixed(1) + " KG";
+            
+            console.log("Last metrics loaded from database.");
+        }
+    } catch (err) {
+        console.error("Error loading metrics:", err.message);
+    }
+}
+
+// --- MODIFIED FUNCTION: Your existing update code ---
+async function updateMetrics() {
+    const h = parseFloat(document.getElementById('mHeight').value);
+    const w = parseFloat(document.getElementById('mWeight').value);
+    
+    if (h < 3 || h > 8 || w < 30 || w > 300) {
+        alert("Please enter realistic values (Height: 3-8ft, Weight: 30-300kg)");
+        return;
+    }
+
+    const meters = h * 0.3048;
+    const bmi = w / (meters * meters);
+    const age = 25; 
+    let bodyFat = (1.20 * bmi) + (0.23 * age) - 16.2;
+    const leanMass = w * (1 - (bodyFat / 100));
+
+    // Update UI immediately
+    document.getElementById('mBodyFat').innerText = bodyFat.toFixed(1) + "%";
+    document.getElementById('mLeanMass').innerText = leanMass.toFixed(1) + " KG";
+
+    try {
+        const { data: { user } } = await supabaseClient.auth.getUser();
+        if (!user) {
+            alert("You must be logged in to save metrics.");
+            return;
+        }
+
+        const { error } = await supabaseClient
+            .from('body_metrics')
+            .insert([{
+                user_id: user.id,
+                height_ft: h,
+                weight_kg: w,
+                body_fat_percent: parseFloat(bodyFat.toFixed(2)),
+                muscle_mass_kg: parseFloat(leanMass.toFixed(2)),
+                date_recorded: new Date().toISOString().split('T')[0]
+            }]);
+
+        if (error) throw error;
+        alert("Progress tracked successfully!");
+
+    } catch (err) {
+        console.error("Save Error:", err.message);
+        alert("Error saving to database: " + err.message);
+    }
+}
+
+// --- INITIALIZE: Run when page opens ---
+document.addEventListener('DOMContentLoaded', loadLastMetrics);
+        
+
+        /* --- 6. INITIALIZATION --- */
+        // Initialize all visual and interactive components
+        initStars(); // Set up starfield
+        drawStars(); // Start star animation loop
+        animateGlow(); // Start glow animation loop
+        initSlider(); // Set up banner slider
+        // Reinitialize stars on window resize
+        window.addEventListener('resize', initStars);
+
+        function renderRealTimeCalendar() {
+    const grid = document.getElementById('calendarGrid');
+    const monthLabel = document.getElementById('calMonth');
+    const yearLabel = document.getElementById('calYear');
+    
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const today = now.getDate();
+
+    // Set Labels
+    monthLabel.textContent = now.toLocaleString('default', { month: 'long' });
+    yearLabel.textContent = currentYear;
+
+    // Clear Grid
+    grid.innerHTML = '';
+
+    // 1. Add Weekday Headers
+    const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    days.forEach(day => {
+        const dayHeader = document.createElement('div');
+        dayHeader.className = 'font-bold text-gold/60 pb-2';
+        dayHeader.textContent = day;
+        grid.appendChild(dayHeader);
+    });
+
+    // 2. Calculate Month Dates
+    const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+    const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const prevLastDay = new Date(currentYear, currentMonth, 0).getDate();
+
+    // Define the Tailwind "Active" string for easy reuse
+    const activeClasses = ['bg-[#D4AF37]', 'text-black', 'font-bold', 'shadow-[0_0_15px_rgba(212,175,55,0.6)]', 'border-[#D4AF37]'];
+    const inactiveClasses = ['bg-white/5', 'text-white', 'border-white/5'];
+
+    // 3. Add Empty/Previous Month Slots
+    for (let x = firstDayIndex; x > 0; x--) {
+        const prevDay = document.createElement('div');
+        prevDay.className = 'py-2 opacity-20';
+        prevDay.textContent = prevLastDay - x + 1;
+        grid.appendChild(prevDay);
+    }
+
+    // 4. Add Actual Days of the Month
+    for (let i = 1; i <= lastDay; i++) {
+        const daySquare = document.createElement('div');
+        daySquare.textContent = i.toString().padStart(2, '0');
+        
+        // Base Styling (Common to all interactive days)
+        daySquare.className = 'cal-day py-1.5 rounded border cursor-pointer transition-all duration-300 hover:bg-gold/20 flex items-center justify-center';
+        
+        // Set initial state (Today vs Others)
+        if (i === today) {
+            daySquare.classList.add(...activeClasses);
+        } else {
+            daySquare.classList.add(...inactiveClasses);
+        }
+
+        // Add Click Listener
+        daySquare.addEventListener('click', function() {
+            // Remove active classes and restore inactive classes for ALL days
+            document.querySelectorAll('.cal-day').forEach(d => {
+                d.classList.remove(...activeClasses);
+                d.classList.add(...inactiveClasses);
+            });
+
+            // Apply active classes to CLICKED day
+            this.classList.remove(...inactiveClasses);
+            this.classList.add(...activeClasses);
+            
+            console.log(`LuneOS_Calendar: Selected ${i} ${monthLabel.textContent}`);
+        });
+
+        grid.appendChild(daySquare);
+    }
+}
+
+renderRealTimeCalendar();
+
+ async function syncCalendarWithLogs(userId) {
+    try {
+        // 1. Fetch the logs from your workout_logs table
+        const { data: logs, error } = await supabaseClient
+            .from('workout_logs')
+            .select('date') 
+            .eq('user_id', userId);
+
+        if (error) throw error;
+
+        // 2. Define loggedDates here so the renderer can see it
+        const loggedDates = new Set(logs.map(log => log.date));
+
+        // 3. Trigger the calendar render with the actual data
+        renderEnhancedCalendar(loggedDates);
+
+    } catch (err) {
+        console.error("Sync Error:", err.message);
+        // Fallback to an empty set if there's an error to prevent crashes
+        renderEnhancedCalendar(new Set());
+    }
+
+}
+
+function renderEnhancedCalendar(loggedDates) {
+    const grid = document.getElementById('calendarGrid');
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth();
+    const today = now.getDate();
+
+    // Set Labels
+    document.getElementById('calMonth').textContent = now.toLocaleString('default', { month: 'long' });
+    document.getElementById('calYear').textContent = currentYear;
+
+    grid.innerHTML = '';
+
+    // Standard Weekday Headers
+    ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].forEach(day => {
+        const h = document.createElement('div');
+        h.className = 'font-bold text-gold/60 pb-2';
+        h.textContent = day;
+        grid.appendChild(h);
+    });
+
+    const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+    const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+    // Fill Empty Slots
+    for (let x = 0; x < firstDayIndex; x++) {
+        const empty = document.createElement('div');
+        empty.className = 'py-2 opacity-0'; // Keep spacing but hide
+        grid.appendChild(empty);
+    }
+
+    // Build Days
+    const activeClasses = ['bg-[#D4AF37]', 'text-black', 'font-bold', 'shadow-[0_0_15px_rgba(212,175,55,0.6)]', 'border-[#D4AF37]'];
+    const inactiveClasses = ['bg-white/5', 'text-white', 'border-white/5'];
+
+    for (let i = 1; i <= lastDay; i++) {
+        const daySquare = document.createElement('div');
+        const dateString = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+        
+        daySquare.textContent = i.toString().padStart(2, '0');
+        daySquare.className = 'cal-day py-1.5 rounded border cursor-pointer transition-all duration-300 hover:bg-gold/20 flex flex-col items-center justify-center';
+
+        // Check if a workout was logged on this date
+        if (loggedDates.has(dateString)) {
+            daySquare.classList.add('has-workout');
+        }
+
+        // Today's highlight
+        if (i === today) {
+            daySquare.classList.add(...activeClasses);
+        } else {
+            daySquare.classList.add(...inactiveClasses);
+        }
+
+        grid.appendChild(daySquare);
+    }
+}
+// Add these classes inside your for-loop in renderEnhancedCalendar
+const dotClasses = [
+    "after:content-['']", 
+    "after:block", 
+    "after:w-1", 
+    "after:h-1", 
+    "after:bg-[#D4AF37]", // Gold color from your theme
+    "after:rounded-full", 
+    "after:mt-0.5", 
+    "after:mx-auto", 
+    "after:shadow-[0_0_5px_rgba(212,175,55,0.8)]"
+];
+
+// Check and add to the daySquare
+if (loggedDates.has(dateString)) {
+    daySquare.classList.add(...dotClasses);
+}
+    </script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Lune OS | Admin Core</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #050505; color: #D4AF37;
+            font-family: 'Segoe UI', sans-serif; overflow: hidden;
+        }
+
+        /* --- PERSISTENT LOGO TRANSITION --- */
+        #mainLogoContainer {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 1000;
+            transition: all 1.5s cubic-bezier(0.85, 0, 0.15, 1);
+        }
+
+        /* Logo position when the dashboard is active */
+        body.is-logged-in #mainLogoContainer {
+            top: 5px;
+            left: 160px; 
+            transform: translate(-50%, 0) scale(0.55); /* Shrinks to sidebar size */
+        }
+
+        .glow-ring {
+            position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%);
+            width: 350px; height: 350px; border-radius: 50%;
+            box-shadow: 0 0 80px rgba(212, 175, 55, 0.3);
+            animation: pulse 4s infinite alternate; z-index: -1;
+        }
+
+        /* Initial Splash Animations */
+        .logo-splash {
+            max-width: 200px;
+            filter: drop-shadow(0 0 15px rgba(212, 175, 55, 0.2));
+            animation: moveUp 3s ease-out forwards;
+        }
+
+        .admin-text-img {
+            max-width: 120px;
+            height: auto;
+            margin-top: 10px;
+            opacity: 0;
+            filter: drop-shadow(0 0 10px rgba(212, 175, 55, 0.4));
+            animation: fadeInText 2s ease-out 1.5s forwards;
+        }
+
+        /* --- BACKGROUND & DASHBOARD --- */
+        #splashBackground {
+            position: fixed;
+            inset: 0;
+            background: #050505;
+            z-index: 999;
+            transition: opacity 1s ease;
+        }
+
+        #adminDashboard {
+            display: flex; height: 100vh; opacity: 0; visibility: hidden;
+            transition: opacity 1.5s ease 1s; /* Fades in as logo moves */
+        }
+
+        body.is-logged-in #adminDashboard { 
+            opacity: 1; 
+            visibility: visible;
+        }
+
+        body.is-logged-in #splashBackground { 
+            opacity: 0; 
+            pointer-events: none; 
+        }
+
+        /* --- SIDEBAR & CONTENT --- */
+        .sidebar { width: 260px; background: rgba(212, 175, 55, 0.05); border-right: 1px solid rgba(212, 175, 55, 0.2); padding: 30px; }
+        .main { flex: 1; padding: 50px; overflow-y: auto; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 30px; background: rgba(255, 255, 255, 0.02); }
+        th { text-align: left; padding: 15px; border-bottom: 2px solid #D4AF37; color: #fff; }
+        td { padding: 15px; border-bottom: 1px solid rgba(212, 175, 55, 0.1); color: rgba(255, 255, 255, 0.8); }
+
+        .btn-exit { background: none; border: 1px solid #D4AF37; color: #D4AF37; padding: 8px 20px; cursor: pointer; margin-top: 120px; margin-left: 40px; transition: 0.3s; }
+        .btn-exit:hover { background: #D4AF37; color: #000; }
+
+        @keyframes moveUp { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1) translateY(-15px); opacity: 1; } }
+        @keyframes pulse { 0% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; } 100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.6; } }
+        @keyframes fadeInText { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="">
+
+    <div id="mainLogoContainer">
+        <div class="glow-ring"></div>
+        <img src="../SS/LOG-IN PAGE/logomain.png" alt="Lune OS Logo" class="logo-splash">
+        <img src="../SS/LOG-IN PAGE/logo.png" alt="Admin Core" class="admin-text-img">
+    </div>
+
+    <div id="splashBackground"></div>
+
+    <div id="adminDashboard">
+        <div class="sidebar">
+            <div style="height: 120px;"></div> 
+            
+            <button class="btn-exit" onclick="window.location.href='../SS/LOG-IN PAGE/index.html'">TERMINATE SESSION</button>
+        </div>
+
+        <div class="main">
+            <h1 style="letter-spacing: 3px; font-weight: 300;">MEMBER DIRECTORY</h1>
+            <p id="userCount">Decrypting database...</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Username</th>
+                        <th>User ID</th>
+                        <th>Access</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        
+        const SUPABASE_URL = 'https://jzfgqivhnxneszjthwdb.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6ZmdxaXZobnhuZXN6anRod2RiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg4MzEwMTgsImV4cCI6MjA4NDQwNzAxOH0.Fv-YE-DbTtwQDj5R1NEyHzYyiIloMoEHxJOQtSBvdSU'; 
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        window.onload = () => {
+            // Wait 3 seconds for splash animation, then slide and fade
+            setTimeout(() => {
+                document.body.classList.add('is-logged-in');
+                loadMembers(); 
+            }, 3000); 
+        };
+
+        async function loadMembers() {
+            const { data, error, count } = await supabaseClient
+                .from('profile')
+                .select('username, id', { count: 'exact' });
+
+            const tableBody = document.getElementById('userTableBody');
+            
+            if (error) {
+                tableBody.innerHTML = `<tr><td colspan="3" style="color: red;">Access Denied: ${error.message}</td></tr>`;
+                return;
+            }
+
+            document.getElementById('userCount').innerText = `${count || 0} AUTHORIZED ENTITIES IN SYSTEM`;
+            tableBody.innerHTML = data.map(user => `
+                <tr>
+                    <td style="color: #D4AF37; font-weight: bold;">${user.username || 'Anonymous'}</td>
+                    <td style="font-family: monospace; font-size: 0.8rem;">${user.id}</td>
+                    <td><span style="color: #00ff00; font-size: 0.7rem; border: 1px solid #00ff00; padding: 2px 5px;">ACTIVE</span></td>
+                </tr>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
