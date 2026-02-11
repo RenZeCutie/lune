@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lune OS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050505; 
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* --- CURSOR GLOW EFFECT --- */
+        #cursorGlow {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(212, 175, 55, 0.12) 0%, rgba(212, 175, 55, 0) 70%);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 1; 
+            transform: translate(-50%, -50%);
+            transition: opacity 1.5s ease;
+            opacity: 0; 
+        }
+
+        /* PARTICLE CANVAS */
+        #starCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0; 
+            transition: opacity 4s ease; 
+            pointer-events: none;
+        }
+
+        .main-wrapper {
+            position: relative;
+            z-index: 2;
+            width: 100%;
+            height: 300%; 
+            transition: transform 1.1s cubic-bezier(0.85, 0, 0.15, 1);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .slide-to-selection { transform: translateY(-33.333%); }
+        .slide-to-portal { transform: translateY(-66.666%); }
+
+        section {
+            width: 100%;
+            height: 33.333%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .login-bg {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('logomain.png'); 
+            background-size: 40%;
+            background-position: center;
+            background-repeat: no-repeat;
+            filter: blur(60px) brightness(0.4);
+            opacity: 0.8;
+            z-index: 0;
+        }
+
+        .splash-container {
+            display: flex;
+            flex-direction: column; 
+            align-items: center;
+            position: relative;
+        }
+
+        .glow-ring {
+            position: absolute;
+            top: 45%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 350px; height: 350px;
+            border-radius: 50%;
+            box-shadow: 0 0 80px rgba(212, 175, 55, 0.3); 
+            animation: pulse 4s infinite alternate;
+            z-index: -1;
+        }
+
+        .logo {
+            max-width: 250px; 
+            filter: drop-shadow(0 0 15px rgba(212, 175, 55, 0.2));
+            animation: moveUp 3s ease-out forwards;
+        }
+
+        .typography-img {
+            max-width: 100px; 
+            margin-top: -5px;
+            opacity: 0;
+            animation: fadeInText 2s ease-out 1.5s forwards;
+        }
+
+        .login-box {
+            position: relative;
+            z-index: 5;
+            text-align: center;
+            color: #D4AF37;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 40px;
+            border-radius: 20px;
+            border: 1px solid rgba(212, 175, 55, 0.2);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            min-width: 320px;
+        }
+
+        .portal-content { display: none; }
+
+        input {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            color: white;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 8px;
+            width: 250px;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        input:focus {
+            border-color: #D4AF37;
+            background: rgba(212, 175, 55, 0.05); 
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.3);
+            transform: translateY(-2px); 
+        }
+        
+        button {
+            background: #D4AF37;
+            border: none;
+            padding: 12px 30px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 8px;
+            color: #050505;
+            margin-top: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+         }
+
+        button:hover {
+            transform: scale(1.1); 
+            background: #fff; 
+            color: #000;
+            box-shadow: 0 0 15px rgba(212, 175, 55, 0.8), 0 0 30px rgba(212, 175, 55, 0.4);
+         }
+
+        button:active { transform: scale(0.95); }
+
+        .secondary-btn { background: transparent; border: 1px solid #D4AF37; color: #D4AF37; margin-left: 5px; }
+
+        .back-link {
+            display: block; margin-top: 15px; font-size: 0.8rem;
+            color: rgba(212, 175, 55, 0.6); cursor: pointer; text-decoration: underline;
+        }
+
+        /* ANIMATIONS */
+        @keyframes moveUp {
+            0% { transform: scale(0.8) translateY(0); opacity: 0; }
+            100% { transform: scale(1) translateY(-15px); opacity: 1; }
+        }
+        @keyframes fadeInText {
+            from { opacity: 0; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+            100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.6; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="cursorGlow"></div>
+    <canvas id="starCanvas"></canvas>
+
+    <div class="main-wrapper" id="masterWrapper">
+        
+        <section class="page-splash" onclick="goToSelection()">
+            <div class="splash-container">
+                <div class="glow-ring"></div>
+                <img src="logomain.png" alt="Lune OS Logo" class="logo">
+                <img src="logo.png" alt="Lune OS Text" class="typography-img">
+            </div>
+        </section>
+
+        <section class="page-selection">
+            <div class="login-bg"></div>
+            <div class="login-box">
+                <h2>SELECT ACCESS</h2>
+                <div style="margin-top: 20px;">
+                    <button onclick="openPortal('admin')">ADMIN</button>
+                    <button onclick="openPortal('member')">MEMBER</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="page-portal">
+            <div class="login-bg"></div>
+
+            <div id="adminForm" class="portal-content login-box">
+                <h2>ADMIN LOGIN</h2>
+                <input type="password" id="adminPass" placeholder="Enter PIN">
+                <br>
+                <button onclick="checkAdmin()">Login</button>
+                <span class="back-link" onclick="goBackToSelection()">Go Back</span>
+            </div>
+
+            <div id="memberLoginForm" class="portal-content login-box">
+                <h2>MEMBER LOGIN</h2>
+                <input type="email" id="loginEmail" placeholder="Email Address">
+                <input type="password" id="loginPass" placeholder="Password">
+                <br>
+                <button onclick="memberLogin()">Login</button>
+                <button class="secondary-btn" onclick="toggleMemberView('register')">Register</button>
+                <span class="back-link" onclick="goBackToSelection()">Go Back</span>
+            </div>
+
+            <div id="memberRegisterForm" class="portal-content login-box">
+                <h2>CREATE ACCOUNT</h2>
+                <input type="text" id="regName" placeholder="Display Name">
+                <input type="email" id="regEmail" placeholder="Active Email">
+                <input type="password" id="regPass" placeholder="New Password">
+                <input type="password" id="regPassConfirm" placeholder="Re-enter Password">
+                <br>
+                <button onclick="memberRegister()">Register</button>
+                <button class="secondary-btn" onclick="toggleMemberView('login')">Back</button>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // --- SUPABASE CONFIGURATION ---
+        const SUPABASE_URL = 'https://urjktkgiskdrbnbraeyu.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyamt0a2dpc2tkcmJuYnJhZXl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0ODU4NjUsImV4cCI6MjA4NTA2MTg2NX0.pNGwa2vGQVJXR7mUwRuQ7VfLw_Y8j6h3dtHdIVO7Vgk'; // Replace with your actual key
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const wrapper = document.getElementById('masterWrapper');
+        const canvas = document.getElementById('starCanvas');
+        const ctx = canvas.getContext('2d');
+        const glow = document.getElementById('cursorGlow');
+
+        // --- MOUSE & PARTICLES ---
+        let mouseX = 0, mouseY = 0, ballX = 0, ballY = 0;
+        window.addEventListener('mousemove', (e) => {
+            glow.style.opacity = "1"; 
+            mouseX = e.clientX; mouseY = e.clientY;
+        });
+
+        function animateGlow() {
+            ballX += (mouseX - ballX) * 0.08;
+            ballY += (mouseY - ballY) * 0.08;
+            glow.style.left = ballX + 'px';
+            glow.style.top = ballY + 'px';
+            requestAnimationFrame(animateGlow);
+        }
+        animateGlow();
+
+        let particles = [];
+        function initParticles() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < 120; i++) {
+                particles.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 1.5 + 0.5,
+                    speed: Math.random() * 0.4 + 0.1,
+                    opacity: Math.random()
+                });
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "rgba(212, 175, 55, 0.7)"; 
+            particles.forEach(p => {
+                ctx.globalAlpha = p.opacity;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                p.y -= p.speed;
+                if (p.y < 0) p.y = canvas.height;
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        window.addEventListener('resize', initParticles);
+        initParticles(); animateParticles();
+
+        // --- NAVIGATION ---
+        function goToSelection() {
+            canvas.style.opacity = "1";
+            wrapper.classList.add('slide-to-selection');
+        }
+        function goBackToSelection() {
+            wrapper.classList.remove('slide-to-portal');
+        }
+        function openPortal(type) {
+            document.querySelectorAll('.portal-content').forEach(el => el.style.display = 'none');
+            if (type === 'admin') document.getElementById('adminForm').style.display = 'block';
+            else if (type === 'member') document.getElementById('memberLoginForm').style.display = 'block';
+            wrapper.classList.add('slide-to-portal');
+        }
+        function toggleMemberView(view) {
+            document.getElementById('memberLoginForm').style.display = view === 'login' ? 'block' : 'none';
+            document.getElementById('memberRegisterForm').style.display = view === 'register' ? 'block' : 'none';
+        }
+
+function checkAdmin() {
+    const pin = document.getElementById('adminPass').value;
+    if (pin === "12345") {
+        // Using encodeURI to handle the space in "admin page"
+        const adminPath = "../../admin page/admin copy 2.html";
+        
+        // Visual feedback before jumping
+        const btn = document.querySelector("#adminForm button");
+        btn.innerText = "ACCESS GRANTED...";
+        btn.style.background = "#00ff00";
+
+        setTimeout(() => {
+            window.location.href = adminPath;
+        }, 800);
+    } else {
+        alert("Invalid Admin PIN.");
+        document.getElementById('adminPass').value = "";
+    }
+}
+
+        // --- UPDATED AUTH LOGIC ---
+
+  /* --- UPDATED NAVIGATION & ADMIN CHECK --- */
+
+function checkAdmin() {
+    const pin = document.getElementById('adminPass').value;
+    if (pin === "12345") {
+        // Using encodeURI to handle the space in "admin page"
+        const adminPath = "../../admin page/admin copy 2.html";
+        
+        // Visual feedback before jumping
+        const btn = document.querySelector("#adminForm button");
+        btn.innerText = "ACCESS GRANTED...";
+        btn.style.background = "#00ff00";
+
+        setTimeout(() => {
+            window.location.href = adminPath;
+        }, 800);
+    } else {
+        alert("Invalid Admin PIN.");
+        document.getElementById('adminPass').value = "";
+    }
+}
+
+async function memberRegister() {
+    const email = document.getElementById('regEmail').value.trim();     
+    const password = document.getElementById('regPass').value;
+    const confirm = document.getElementById('regPassConfirm').value;
+    const fullName = document.getElementById('regName').value.trim(); // Matches your "full_name" column
+
+    if (!email || !password || !fullName) {
+        alert("Please fill in all fields.");
+        return;
+    }
+
+    if (password !== confirm) {
+        alert("Passwords do not match!");
+        return;
+    }
+
+    // 1. Create User in Supabase Auth (This handles the login credentials)
+    const { data, error } = await supabaseClient.auth.signUp({
+        email: email,
+        password: password,
+    });
+
+    if (error) {
+        alert("Registration Error: " + error.message);
+    } else if (data.user) {
+        // 2. Insert into your PUBLIC 'users' table
+        // We use the ID generated by Auth to link them together
+        const { error: dbError } = await supabaseClient
+            .from('users') // CORRECT TABLE NAME
+            .insert([
+                { 
+                    user_id: data.user.id, // MATCHES YOUR SCHEMA
+                    full_name: fullName,   // MATCHES YOUR SCHEMA
+                    email: email           // MATCHES YOUR SCHEMA
+                }
+            ]);
+
+        if (dbError) {
+            console.error("Database Error:", dbError);
+            alert("Account created, but profile setup failed. Please contact support.");
+        } else {
+            alert("Registration Successful! Please check your email.");
+            toggleMemberView('login');
+        }
+    }
+}
+
+ async function memberLogin() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPass').value;
+
+            // Target the button for visual feedback
+            const btn = document.querySelector("#memberLoginForm button");
+            const originalText = btn.innerText;
+
+            const { data, error } = await supabaseClient.auth.signInWithPassword({
+                email: email,
+                password: password,
+            });
+
+            // ... inside memberLogin function, after successful signIn ...
+
+if (error) {
+    alert("Login Failed: " + error.message);
+} else {
+    // Fetch 'full_name' from the 'users' table using the correct column 'user_id'
+    const { data: userData, error: fetchError } = await supabaseClient
+        .from('users')
+        .select('full_name')
+        .eq('user_id', data.user.id) // MATCHES YOUR SCHEMA
+        .single();
+
+    const displayName = userData ? userData.full_name : 'Explorer';
+    
+    // Visual feedback
+    btn.innerText = "ACCESS GRANTED...";
+    btn.style.background = "#00ff00";
+    btn.style.color = "#000";
+
+    setTimeout(() => {
+        // Pass the name in the URL so the next page can display it (optional trick)
+        window.location.href = `../../members page/lune-os-portal-final.html?user=${encodeURIComponent(displayName)}`; 
+    }, 800);
+}
+        }
+
+        // This fetches the user and automatically pulls their connected devices
+async function getUserData(currentUserID) {
+    const { data, error } = await supabaseClient
+      .from('users')
+      .select(`
+        full_name,
+        email,
+        user_devices (
+          device_name,
+          device_fingerprint,
+          last_login
+        )
+      `)
+      .eq('user_id', currentUserID);
+      
+    return { data, error };
+}
+
+async function handleSignUp() {
+    const email = document.getElementById('regEmail').value;
+    const password = document.getElementById('regPassword').value;
+
+    const { data, error } = await supabaseClient.auth.signUp({
+        email: email,
+        password: password,
+    });
+
+    if (error) {
+        alert("Registration Error: " + error.message);
+    } else {
+        // 1. Show a "Waiting" UI
+        document.getElementById('registrationForm').innerHTML = `
+            <div class="text-center p-8 glass border border-gold/20 rounded-2xl">
+                <div class="w-12 h-12 border-4 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                <h2 class="text-gold tracking-widest uppercase">Verification Sent</h2>
+                <p class="text-[10px] text-white/60 mt-2">PLEASE CHECK YOUR INBOX.<br>LUNE OS IS WAITING FOR AUTHENTICATION...</p>
+            </div>
+        `;
+
+        // 2. Start listening for the "SIGNED_IN" event
+        const { data: authListener } = supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN') {
+                alert("Identity Confirmed. Welcome to Lune OS.");
+                // Redirect to your login page or dashboard
+                window.location.href = 'index.html'; 
+            }
+        });
+    }
+}
+    </script>
+</body>
+</html>

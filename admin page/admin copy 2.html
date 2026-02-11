@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lune OS | Admin Core</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: '#D4AF37',
+                        darkBg: '#050505',
+                        activeBg: '#0a0a0a', 
+                        glass: 'rgba(212, 175, 55, 0.05)',
+                    },
+                    fontFamily: {
+                        sans: ['Segoe UI', 'sans-serif'],
+                        mono: ['Courier New', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* --- LOGO & SPLASH ANIMATIONS --- */
+        #mainLogoContainer { transition: all 1.5s cubic-bezier(0.85, 0, 0.15, 1); }
+        
+        body.is-logged-in #mainLogoContainer {
+            top: 5px;
+            left: 130px; 
+            transform: translate(-50%, 0) scale(0.55);
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+            100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.6; }
+        }
+
+        @keyframes fadeInText {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeOut {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-20px); }
+        }
+
+        /* --- NAVIGATION & NOTCH --- */
+        .nav-item { position: relative; transition: all 0.3s ease; z-index: 1; }
+
+        .nav-item:hover:not(.active) {
+            background: rgba(212, 175, 55, 0.12);
+            backdrop-filter: blur(8px);
+            border-radius: 12px 0 0 12px;
+        }
+
+        .nav-item.active {
+            background-color: #000000;
+            color: #D4AF37;
+            border-radius: 24px 0 0 24px;
+            box-shadow: 5px 0 15px rgba(73, 70, 57, 0.5);
+            z-index: 20;
+        }
+
+        .nav-item.active::before {
+            content: ""; position: absolute; right: 0; top: -10px;
+            width: 20px; height: 30px; background-color: transparent;
+            border-radius: 20%; box-shadow: 10px 10px 0 #000000;
+            z-index: -1;
+            background-blend-mode: overlay;
+        }
+
+        .nav-item.active::after {
+            content: ""; position: absolute; right: 0; bottom: -10px;
+            width: 20px; height:30px; background-color: transparent;
+            border-radius: 20%; box-shadow: 10px -10px 0 #000000;
+            background-blend-mode: overlay;
+        }
+
+        /* --- TAB CONTENT ANIMATIONS --- */
+        .tab-content {
+            animation: slideIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .tab-content.hiding {
+            animation: fadeOut 0.3s ease-out forwards;
+        }
+
+        /* --- DRAGGABLE CARDS --- */
+        .draggable-card {
+            cursor: move;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .draggable-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(212, 175, 55, 0.2);
+        }
+
+        .draggable-card.dragging {
+            opacity: 0.5;
+            transform: scale(1.05);
+            z-index: 1000;
+        }
+
+        /* Custom scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.3); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(212, 175, 55, 0.5); }
+
+        @keyframes scan {
+            0% { transform: translateY(-100%); }
+            100% { transform: translateY(100%); }
+        }
+
+        .scan-line {
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #D4AF37, transparent);
+            position: absolute;
+            top: 0;
+            left: 0;
+            animation: scan 2s linear infinite;
+            box-shadow: 0 0 15px #D4AF37;
+        }
+    </style>
+</head>
+
+<body class="bg-darkBg text-gold overflow-hidden">
+
+    <div id="visual-engine-layer" class="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-0 transition-opacity duration-[2000ms] ease-in-out">
+        <canvas id="starCanvas" class="block w-full h-full"></canvas>
+        <div id="cursorGlow" style="
+            position: absolute;
+            width: 400px; 
+            height: 400px; 
+            background: radial-gradient(circle, rgba(212,175,55,0.15) 0%, rgba(212,175,55,0) 70%);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            opacity: 0;
+            transition: opacity 1s ease;
+            will-change: left, top;
+        "></div>
+    </div>
+
+    <div id="mainLogoContainer" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center z-[1000]">
+        <div class="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[300px] h-[300px] rounded-full shadow-[0_0_100px_rgba(212,175,55,0.3)] [animation:pulse-ring_4s_infinite_alternate] -z-10"></div>
+        <img src="../SS/LOG-IN PAGE/logomain.png" alt="Lune OS Logo" class="max-w-[200px] drop-shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+        <img src="../SS/LOG-IN PAGE/logo.png" alt="Admin Core" class="max-w-[120px] mt-2.5 opacity-0 [animation:fadeInText_2s_ease-out_1.5s_forwards] drop-shadow-[0_0_10px_rgba(212,175,55,0.4)]">
+    </div>
+
+    <div id="splashBackground" class="fixed inset-0 bg-darkBg transition-opacity duration-1000 pointer-events-none z-[900]"></div>
+
+    <div id="adminDashboard" class="flex h-screen opacity-0 invisible transition-all duration-[1500ms] delay-1000 relative z-10">
+        
+        <aside class="w-[260px] bg-gold/[0.04] backdrop-blur-xl border-r border-gold/30 pt-[30px] flex flex-col shrink-0 overflow-visible shadow-[10px_0_30px_rgba(0,0,0,0.5)] z-20">
+            <div class="h-[140px]"></div> 
+            
+            <nav class="flex flex-col pl-4 gap-1 absolute top-[250px] w-full">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Admin Dashboard
+                </button>
+                <button onclick="switchTab('members')" data-tab="members" class="nav-item flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Members Directory
+                </button>
+                <button onclick="switchTab('subscription')" data-tab="subscription" class="nav-item flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Subscription
+                </button>
+                <button onclick="switchTab('sales')" data-tab="sales" class="nav-item flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Sales Report
+                </button>
+                <button onclick="switchTab('announcement')" data-tab="announcement" class="nav-item flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Announcement
+                </button>
+                <button onclick="switchTab('records')" data-tab="records" class="nav-item flex items-center py-2 px-4 text-[11px] tracking-[2px] text-white/80 uppercase">
+                    Track Records
+                </button>
+            </nav>
+
+            <div class="mt-auto p-6">
+                <button class="w-full border border-gold/40 text-gold py-2 px-4 hover:bg-gold hover:text-black transition-all duration-300 tracking-widest text-[10px]"
+                        onclick="window.location.href='../SS/LOG-IN PAGE/index.html'">
+                    TERMINATE SESSION
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto bg-transparent custom-scrollbar relative z-50" id="mainContent">
+            
+            <div id="tab-dashboard" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Admin Dashboard</h1>
+                    <p class="text-gold/50 text-xs mt-2 font-mono italic">System Overview & Analytics</p>
+                </header>
+
+                <div id="dashboard-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    </div>
+            </div>
+
+            <div id="tab-members" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Member Directory</h1>
+                    <p id="userCount" class="text-gold/50 text-xs mt-2 font-mono italic">Decrypting secure database...</p>
+                </header>
+
+                <div id="members-cards" class="grid grid-cols-1 gap-6">
+                    </div>
+            </div>
+
+            <div id="tab-subscription" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Subscription Management</h1>
+                    <p class="text-gold/50 text-xs mt-2 font-mono italic">Active Plans & Revenue Streams</p>
+                </header>
+
+                <div id="subscription-cards" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    </div>
+            </div>
+
+            <div id="tab-sales" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Sales Report</h1>
+                    <p class="text-gold/50 text-xs mt-2 font-mono italic">Financial Performance Metrics</p>
+                </header>
+
+                <div id="sales-cards" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    </div>
+            </div>
+
+            <div id="tab-announcement" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Announcement Center</h1>
+                    <p class="text-gold/50 text-xs mt-2 font-mono italic">Broadcast & Notifications</p>
+                </header>
+
+                <div id="announcement-cards" class="grid grid-cols-1 gap-6">
+                    </div>
+            </div>
+
+            <div id="tab-records" class="tab-content p-12 hidden">
+                <header class="mb-8">
+                    <h1 class="text-4xl font-light tracking-[6px] uppercase text-white">Track Records</h1>
+                    <p class="text-gold/50 text-xs mt-2 font-mono italic">Activity Logs & Audit Trail</p>
+                </header>
+
+                <div id="records-cards" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    </div>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://jzfgqivhnxneszjthwdb.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp6ZmdxaXZobnhuZXN6anRod2RiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg4MzEwMTgsImV4cCI6MjA4NDQwNzAxOH0.Fv-YE-DbTtwQDj5R1NEyHzYyiIloMoEHxJOQtSBvdSU'; 
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentTab = 'dashboard';
+        let draggedElement = null;
+
+        // === TAB SWITCHING LOGIC ===
+        function switchTab(tabName) {
+            // Hide current tab with animation
+            const currentTabElement = document.getElementById(`tab-${currentTab}`);
+            if (currentTabElement) {
+                currentTabElement.classList.add('hiding');
+                setTimeout(() => {
+                    currentTabElement.classList.add('hidden');
+                    currentTabElement.classList.remove('hiding');
+                }, 300);
+            }
+
+            // Update active navigation
+            document.querySelectorAll('.nav-item').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+
+            // Show new tab
+            setTimeout(() => {
+                const newTabElement = document.getElementById(`tab-${tabName}`);
+                newTabElement.classList.remove('hidden');
+                currentTab = tabName;
+
+                // Load data for the tab
+                loadTabData(tabName);
+            }, 300);
+        }
+
+        // === DATA LOADING FOR EACH TAB ===
+        async function loadTabData(tabName) {
+            switch(tabName) {
+                case 'dashboard':
+                    loadDashboardCards();
+                    break;
+                case 'members':
+                    loadMembersCards();
+                    break;
+                case 'subscription':
+                    loadSubscriptionCards();
+                    break;
+                case 'sales':
+                    loadSalesCards();
+                    break;
+                case 'announcement':
+                    loadAnnouncementCards();
+                    break;
+                case 'records':
+                    loadRecordsCards();
+                    break;
+            }
+        }
+
+        // === DASHBOARD CARDS ===
+        function loadDashboardCards() {
+            const container = document.getElementById('dashboard-cards');
+            container.innerHTML = `
+                ${createCard('Total Members', '156', 'Active Users', 'stat')}
+                ${createCard('Revenue', '$12,450', 'Monthly Income', 'stat')}
+                ${createCard('Active Plans', '89', 'Current Subscriptions', 'stat')}
+                ${createCard('System Status', 'OPERATIONAL', 'All Systems Green', 'status')}
+                ${createCard('Recent Activity', '', '', 'activity')}
+                ${createCard('Quick Actions', '', '', 'actions')}
+            `;
+            makeDraggable(container);
+        }
+
+        // === MEMBERS CARDS ===
+        async function loadMembersCards() {
+            const container = document.getElementById('members-cards');
+            try {
+                const { data, error, count } = await supabaseClient
+                    .from('profile')
+                    .select('username, id', { count: 'exact' });
+
+                if (error) throw error;
+                document.getElementById('userCount').innerText = `${count || 0} AUTHORIZED ENTITIES IN SYSTEM`;
+                
+                const membersList = data.map(user => `
+                    <div class="flex justify-between items-center py-3 px-4 hover:bg-white/[0.03] transition-colors border-b border-white/5 last:border-0">
+                        <div>
+                            <div class="text-gold font-bold uppercase tracking-tight text-sm">${user.username || 'Anonymous'}</div>
+                            <div class="text-white/40 font-mono text-xs mt-1">${user.id}</div>
+                        </div>
+                        <span class="border border-green-500/50 text-green-500 text-[9px] px-2 py-1 rounded">ACTIVE</span>
+                    </div>
+                `).join('');
+
+                container.innerHTML = createScrollableCard('Member Directory', membersList, count);
+                makeDraggable(container);
+            } catch (error) {
+                container.innerHTML = createCard('Error', error.message, 'Database Connection Failed', 'error');
+            }
+        }
+
+        // === SUBSCRIPTION CARDS ===
+        function loadSubscriptionCards() {
+            const container = document.getElementById('subscription-cards');
+            const plans = [
+                { name: 'Basic Plan', price: '$29/mo', users: 45, status: 'active' },
+                { name: 'Premium Plan', price: '$79/mo', users: 32, status: 'active' },
+                { name: 'Elite Plan', price: '$149/mo', users: 12, status: 'active' },
+            ];
+
+            const plansList = plans.map(plan => `
+                <div class="py-3 px-4 hover:bg-white/[0.03] transition-colors border-b border-white/5 last:border-0">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <div class="text-gold font-bold uppercase text-sm">${plan.name}</div>
+                            <div class="text-white/60 text-xs mt-1">${plan.users} active subscribers</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-white font-mono">${plan.price}</div>
+                            <div class="text-green-500 text-[9px] mt-1 uppercase">Active</div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                ${createScrollableCard('Active Plans', plansList, plans.length)}
+                ${createCard('Total Revenue', '$8,965', 'Monthly Recurring', 'stat')}
+            `;
+            makeDraggable(container);
+        }
+
+        // === SALES CARDS ===
+        function loadSalesCards() {
+            const container = document.getElementById('sales-cards');
+            const sales = [
+                { date: '2026-01-30', amount: '$450', type: 'Premium Subscription' },
+                { date: '2026-01-29', amount: '$79', type: 'Basic Plan Renewal' },
+                { date: '2026-01-28', amount: '$149', type: 'Elite Upgrade' },
+                { date: '2026-01-27', amount: '$29', type: 'New Member' },
+                { date: '2026-01-26', amount: '$79', type: 'Premium Renewal' },
+            ];
+
+            const salesList = sales.map(sale => `
+                <div class="py-3 px-4 hover:bg-white/[0.03] transition-colors border-b border-white/5 last:border-0">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <div class="text-gold text-sm font-medium">${sale.type}</div>
+                            <div class="text-white/40 text-xs font-mono mt-1">${sale.date}</div>
+                        </div>
+                        <div class="text-white font-mono font-bold">${sale.amount}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                ${createScrollableCard('Recent Transactions', salesList, sales.length)}
+                ${createCard('Today\'s Sales', '$707', '9 Transactions', 'stat')}
+            `;
+            makeDraggable(container);
+        }
+
+        // === ANNOUNCEMENT CARDS ===
+        function loadAnnouncementCards() {
+            const container = document.getElementById('announcement-cards');
+            const announcements = [
+                { title: 'System Maintenance', date: '2026-02-01', message: 'Scheduled downtime on Feb 5th, 2AM-4AM EST' },
+                { title: 'New Feature Launch', date: '2026-01-28', message: 'Mobile app now available for iOS and Android' },
+                { title: 'Holiday Hours', date: '2026-01-25', message: 'Reduced support hours during holiday season' },
+            ];
+
+            const announcementList = announcements.map(ann => `
+                <div class="py-4 px-4 hover:bg-white/[0.03] transition-colors border-b border-white/5 last:border-0">
+                    <div class="text-gold font-bold uppercase text-sm mb-2">${ann.title}</div>
+                    <div class="text-white/70 text-xs mb-2">${ann.message}</div>
+                    <div class="text-white/40 text-[10px] font-mono">${ann.date}</div>
+                </div>
+            `).join('');
+
+            container.innerHTML = createScrollableCard('System Announcements', announcementList, announcements.length);
+            makeDraggable(container);
+        }
+
+        // === TRACK RECORDS CARDS ===
+        function loadRecordsCards() {
+            const container = document.getElementById('records-cards');
+            const records = [
+                { user: 'admin_001', action: 'User Login', time: '2026-01-31 14:23:15', status: 'success' },
+                { user: 'system', action: 'Database Backup', time: '2026-01-31 12:00:00', status: 'success' },
+                { user: 'admin_002', action: 'Modified Settings', time: '2026-01-31 11:45:32', status: 'success' },
+                { user: 'admin_001', action: 'Failed Login Attempt', time: '2026-01-31 09:12:45', status: 'warning' },
+                { user: 'system', action: 'Security Scan', time: '2026-01-31 06:00:00', status: 'success' },
+            ];
+
+            const recordsList = records.map(rec => `
+                <div class="py-3 px-4 hover:bg-white/[0.03] transition-colors border-b border-white/5 last:border-0">
+                    <div class="flex justify-between items-start">
+                        <div class="flex-1">
+                            <div class="text-gold text-sm font-medium">${rec.action}</div>
+                            <div class="text-white/40 text-xs font-mono mt-1">${rec.user} • ${rec.time}</div>
+                        </div>
+                        <span class="border ${rec.status === 'success' ? 'border-green-500/50 text-green-500' : 'border-yellow-500/50 text-yellow-500'} text-[9px] px-2 py-1 rounded uppercase">${rec.status}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                ${createScrollableCard('Activity Logs', recordsList, records.length)}
+                ${createCard('Total Events', '1,245', 'Last 24 Hours', 'stat')}
+            `;
+            makeDraggable(container);
+        }
+
+        // === CARD CREATION HELPERS ===
+        function createCard(title, value, subtitle, type = 'stat') {
+            return `
+                <div class="draggable-card backdrop-blur-md bg-white/[0.02] border border-white/5 rounded-xl p-6 shadow-2xl" draggable="true">
+                    <div class="text-gold/70 text-xs uppercase tracking-widest mb-2">${title}</div>
+                    <div class="text-white text-3xl font-light mb-1">${value}</div>
+                    <div class="text-white/40 text-xs font-mono">${subtitle}</div>
+                </div>
+            `;
+        }
+
+        function createScrollableCard(title, content, count) {
+            return `
+                <div class="draggable-card backdrop-blur-md bg-white/[0.02] border border-white/5 rounded-xl overflow-hidden shadow-2xl" draggable="true">
+                    <div class="bg-gold/5 p-4 border-b border-gold/20">
+                        <div class="text-gold text-xs uppercase tracking-widest">${title}</div>
+                        <div class="text-white/40 text-[10px] font-mono mt-1">${count} entries</div>
+                    </div>
+                    <div class="max-h-[400px] overflow-y-auto custom-scrollbar">
+                        ${content}
+                    </div>
+                </div>
+            `;
+        }
+
+        // === DRAG AND DROP FUNCTIONALITY ===
+        function makeDraggable(container) {
+            const cards = container.querySelectorAll('.draggable-card');
+            
+            cards.forEach(card => {
+                card.addEventListener('dragstart', handleDragStart);
+                card.addEventListener('dragend', handleDragEnd);
+                card.addEventListener('dragover', handleDragOver);
+                card.addEventListener('drop', handleDrop);
+            });
+        }
+
+        function handleDragStart(e) {
+            draggedElement = this;
+            this.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragEnd(e) {
+            this.classList.remove('dragging');
+            draggedElement = null;
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) e.stopPropagation();
+            
+            if (draggedElement !== this) {
+                const parent = this.parentNode;
+                const draggedIndex = Array.from(parent.children).indexOf(draggedElement);
+                const targetIndex = Array.from(parent.children).indexOf(this);
+                
+                if (draggedIndex < targetIndex) {
+                    parent.insertBefore(draggedElement, this.nextSibling);
+                } else {
+                    parent.insertBefore(draggedElement, this);
+                }
+            }
+            
+            return false;
+        }
+
+        // === INITIALIZATION ===
+        window.onload = () => {
+            setTimeout(() => {
+                document.body.classList.add('is-logged-in');
+                document.getElementById('splashBackground').style.opacity = '0';
+                
+                const dash = document.getElementById('adminDashboard');
+                dash.classList.remove('opacity-0', 'invisible');
+                dash.classList.add('opacity-100');
+
+                // FIX: Reveal the visual engine (stars) at the same time
+                document.getElementById('visual-engine-layer').classList.remove('opacity-0');
+                
+                // Show default tab
+                document.getElementById('tab-dashboard').classList.remove('hidden');
+                loadDashboardCards();
+            }, 3000); 
+        };
+    </script>
+    
+    <script>
+        (function() {
+            /**
+             * ⚙️ CONFIGURATION: EDIT HERE
+             * Adjust colors, speeds, and counts to fit your design.
+             */
+            const CONFIG = {
+                stars: {
+                    count: 120,                 // Number of stars
+                    color: '#D4AF37',           // Hex color (Gold)
+                    speedMultiplier: 1.0,       // 0.5 = Slower, 2.0 = Faster
+                    sizeMultiplier: 1.5         // Max size of stars
+                },
+                glow: {
+                    smoothness: 0.08,           // 0.01 = Laggy, 0.2 = Snappy
+                    color: '212, 175, 55'       // RGB values for the glow
+                }
+            };
+
+            // --- INTERNAL VARIABLES ---
+            const canvas = document.getElementById('starCanvas');
+            const ctx = canvas.getContext('2d');
+            const glow = document.getElementById('cursorGlow');
+            
+            let stars = [];
+            let mouse = { x: 0, y: 0 };    // Current mouse position
+            let glowPos = { x: 0, y: 0 };  // Current glow position (for smoothing)
+
+            // --- 1. SETUP CANVAS & RESIZE LISTENER ---
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                initStars(); // Re-initialize stars to fill new space
+            }
+            window.addEventListener('resize', resizeCanvas);
+
+            // --- 2. STAR LOGIC ---
+            function initStars() {
+                stars = [];
+                for (let i = 0; i < CONFIG.stars.count; i++) {
+                    stars.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        size: Math.random() * CONFIG.stars.sizeMultiplier,
+                        speed: (Math.random() * 0.4 + 0.1) * CONFIG.stars.speedMultiplier,
+                        opacity: Math.random()
+                    });
+                }
+            }
+
+            function animateStars() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = CONFIG.stars.color;
+
+                stars.forEach(star => {
+                    ctx.globalAlpha = star.opacity;
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Move Star Up
+                    star.y -= star.speed;
+
+                    // Reset when off-screen (Loop)
+                    if (star.y < 0) {
+                        star.y = canvas.height;
+                        star.x = Math.random() * canvas.width;
+                    }
+                });
+
+                requestAnimationFrame(animateStars);
+            }
+
+            // --- 3. CURSOR GLOW LOGIC ---
+            // Track mouse movement
+            window.addEventListener('mousemove', (e) => {
+                mouse.x = e.clientX;
+                mouse.y = e.clientY;
+                
+                // Reveal glow on first movement
+                if (glow.style.opacity === '0') {
+                    glow.style.opacity = '1';
+                }
+            });
+
+            // Smooth Follow Animation Loop
+            function animateGlow() {
+                // Linear Interpolation (Lerp) for smoothness
+                glowPos.x += (mouse.x - glowPos.x) * CONFIG.glow.smoothness;
+                glowPos.y += (mouse.y - glowPos.y) * CONFIG.glow.smoothness;
+
+                glow.style.left = glowPos.x + 'px';
+                glow.style.top = glowPos.y + 'px';
+
+                requestAnimationFrame(animateGlow);
+            }
+
+            // --- 4. INITIALIZATION ---
+            resizeCanvas();  // Set initial size
+            initStars();     // Create stars
+            animateStars();  // Start star loop
+            animateGlow();   // Start glow loop
+
+        })();
+    </script>
+</body>
+</html>

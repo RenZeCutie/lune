@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lune OS | Member Portal</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+    const SUPABASE_URL = 'https://urjktkgiskdrbnbraeyu.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVyamt0a2dpc2tkcmJuYnJhZXl1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk0ODU4NjUsImV4cCI6MjA4NTA2MTg2NX0.pNGwa2vGQVJXR7mUwRuQ7VfLw_Y8j6h3dtHdIVO7Vgk'; // Use the same key from your index.html
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+</script>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        gold: '#D4AF37',
+                        darkBg: '#050505',
+                    },
+                    fontFamily: {
+                        oswald: ['Oswald', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* --- 1. GLOBAL UI & FONTS --- */
+        @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@200;400;700&display=swap');
+        
+        body { 
+            background-color: #050505; 
+            color: #D4AF37; 
+            font-family: 'Segoe UI', 'Oswald', sans-serif; 
+            overflow: hidden;
+        }
+
+        /* --- 2. GLASSMORPHISM --- */
+        .glass { 
+            backdrop-filter: blur(12px); 
+            -webkit-backdrop-filter: blur(12px); 
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* --- 3. ANIMATIONS --- */
+        #mainLogoContainer { 
+            position: fixed; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); 
+            transition: all 1.5s cubic-bezier(0.85, 0, 0.15, 1); 
+            z-index: 1000;
+        }
+
+        @keyframes pulse-gold { 
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+            100% { transform: translate(-50%, -50%) scale(1.2); opacity: 0.6; }
+        }
+        .animate-pulse-gold { animation: pulse-gold 4s infinite alternate; }
+
+        /* Custom scrollbar for small elements */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.2); border-radius: 10px; }
+    </style>
+</head>
+
+<body>
+
+
+    <div id="cursorGlow" class="fixed top-0 left-0 w-[400px] h-[400px] rounded-full pointer-events-none z-1 opacity-0 transition-opacity duration-1000 bg-[radial-gradient(circle,rgba(212,175,55,0.12)_0%,rgba(212,175,55,0)_70%)] -translate-x-1/2 -translate-y-1/2"></div>
+    <canvas id="starCanvas" class="fixed inset-0 z-0 pointer-events-none"></canvas>
+    <div id="splashBackground" class="fixed inset-0 bg-darkBg transition-opacity duration-1000"></div>
+
+    <div id="mainLogoContainer" class="flex flex-col items-center">
+        <div class="absolute top-[45%] left-1/2 -translate-x-1/2 -translate-y-1/2 w-[350px] h-[350px] rounded-full border border-gold/10 shadow-[0_0_80px_rgba(212,175,55,0.3)] animate-pulse-gold z-[-1]"></div>
+        <img src="../SS/LOG-IN PAGE/logomain.png" alt="Logo" class="w-48 drop-shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+        <img id="logoText" src="../SS/LOG-IN PAGE/logo.png" alt="Text" class="w-32 mt-4 opacity-0 transition-opacity duration-[2000ms] delay-1000">
+    </div>
+
+    <div id="memberDashboard" class="relative w-screen h-screen opacity-0 invisible transition-opacity duration-[1500ms] delay-1000 z-10">
+        
+        <aside class="absolute left-0 top-0 w-[260px] h-full border-r border-gold/20 p-[30px] flex flex-col glass bg-black/60">
+            <div class="h-[180px]"></div> 
+            <nav class="flex-grow space-y-6"></nav>
+            <button onclick="logout()" class="w-full border border-gold py-2 text-[10px] tracking-[0.3em] hover:bg-gold hover:text-black transition-all duration-300 uppercase">
+                Terminate Session
+            </button>
+        </aside>
+
+        <div class="absolute random notes left-[300px] top-[600px] w-[935px] h-[50px] glass border border-yellow-500/20 rounded-2xl shadow-2xl overflow-hidden group">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+            <div class="absolute bottom-4 left-0 w-full text-center text-[10px] tracking-widest text-gold uppercase">SPECIAL NOTE FROM THE PINAKA POGING FULL-STACK DEVELOPER 0~0 GANDA NG GIRLFRIEND KO</div>
+        </div>
+
+        <div class="absolute left-[10px] top-[275px] w-[240px] h-[200px] glass border border-gold/20 p-8 rounded-2xl shadow-2xl">
+            <h2 class="text-[12px] tracking-[0.4em] font-light text-center text-gold/80 uppercase mb-4">Member Identity</h2>
+            <div class="space-y-2 font-light text-[9px] text-white/60">
+                <p class="flex justify-between">NAME: <span class="text-green-500 uppercase">Optimal</span></p>
+                <p class="flex justify-between">STATUS: <span class="text-green-500 uppercase">Stable</span></p>
+                <p class="flex justify-between">ID: <span class="text-white">#LUNE-001</span></p>
+                <p class="flex justify-between">MEMBERSHIP: <span class="text-white uppercase">Tier 1 Elite</span></p>
+            </div>
+        </div>
+
+        <div class="absolute left-[300px] top-[40px] w-[200px] h-[220px] glass border border-yellow-500/20 rounded-2xl shadow-2xl overflow-hidden group">
+            <img src="STREAK.png" alt="Streak" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+            <div class="absolute bottom-4 left-0 w-full text-center text-[10px] tracking-widest text-gold uppercase">Active Streak</div>
+        </div>
+
+        <div class="absolute left-[540px] top-[40px] w-[160px] h-[220px] glass border border-gold/20 p-3 rounded-2xl text-center shadow-2xl flex flex-col items-center">
+            <h2 class="text-[0.55rem] tracking-[0.3em] font-light text-gold/80 uppercase mt-1">Live Occupancy</h2>
+            <div class="relative w-[85px] h-[85px] mt-3">
+                <svg class="-rotate-90 w-full h-full">
+                    <circle cx="42.5" cy="42.5" r="38" class="fill-none stroke-white/5" stroke-width="5"></circle>
+                    <circle cx="42.5" cy="42.5" r="38" id="occupancyCircle" 
+                            class="fill-none stroke-gold transition-all duration-[1500ms] ease-in-out" 
+                            stroke-width="5" stroke-dasharray="238.7" stroke-dashoffset="238.7" stroke-linecap="round"></circle>
+                </svg>
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-lg font-light text-white">
+                    <span id="occupancyText">0</span>%
+                </div>
+            </div>
+            <div class="w-full mt-auto mb-1 pt-2 border-t border-gold/10">
+                <div id="timeDisplay" class="text-[0.8rem] text-white font-medium tracking-[0.15em]">--:-- --</div>
+                <div id="dateDisplay" class="text-[0.45rem] text-gold/40 font-mono tracking-tighter uppercase">--/--/----</div>
+            </div>
+        </div>
+
+        <div class="absolute left-[740px] top-[40px] w-[500px] h-[265px] glass border border-gold/20 p-6 rounded-2xl shadow-2xl flex flex-col">
+            <div class="flex justify-between items-end mb-4 border-b border-gold/30 pb-2">
+                <div id="calMonth" class="text-3xl font-light tracking-[0.2em] text-gold uppercase">January</div>
+                <div class="text-xl font-mono opacity-30 text-white">2026</div>
+            </div>
+            <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center text-[10px] flex-grow">
+                <div class="font-bold text-gold/60 pb-2">SUN</div><div class="font-bold text-gold/60 pb-2">MON</div><div class="font-bold text-gold/60 pb-2">TUE</div><div class="font-bold text-gold/60 pb-2">WED</div><div class="font-bold text-gold/60 pb-2">THU</div><div class="font-bold text-gold/60 pb-2">FRI</div><div class="font-bold text-gold/60 pb-2">SAT</div>
+                <div class="py-2 opacity-20">28</div><div class="py-2 opacity-20">29</div><div class="py-2 opacity-20">30</div><div class="py-2 opacity-20">31</div>
+                <div class="py-1.5 bg-white/5 rounded border border-white/5 text-white">01</div>
+                <div class="py-1.5 bg-white/5 rounded border border-white/5 text-white">02</div>
+                <div class="py-1.5 bg-gold text-black font-bold rounded shadow-[0_0_15px_rgba(212,175,55,0.4)]">03</div>
+            </div>
+            <div class="mt-2 text-[0.5rem] text-gold/30 uppercase tracking-[0.4em] text-right">System_Calendar_v1.0</div>
+        </div>
+
+        <div class="absolute left-[300px] top-[300px] w-[400px] glass border border-gold/20 p-8 rounded-2xl text-center shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xs tracking-[0.4em] font-light text-gold/80 uppercase">Progress Tracking</h2>
+                <button onclick="updateMetrics()" class="border border-gold/50 text-gold px-3 py-1 rounded-full text-[10px] hover:bg-gold hover:text-black transition-all duration-300 uppercase tracking-widest">Update</button>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="flex flex-col gap-3">
+                    <div class="bg-white/[0.03] p-3 border border-white/5 rounded-lg">
+                        <label class="block text-[9px] text-gray-500 tracking-tighter mb-1 uppercase text-left">Height (FT)</label>
+                        <input type="number" id="mHeight" value="0.0" step="0.1" class="bg-transparent border-b border-gold/40 w-full text-xl font-light text-white text-center focus:outline-none">
+                    </div>
+                    <div class="bg-white/[0.03] p-3 border border-white/5 rounded-lg">
+                        <label class="block text-[9px] text-gray-400 tracking-tighter mb-1 uppercase text-left">Weight (KG)</label>
+                        <input type="number" id="mWeight" value="0" step="0.1" class="bg-transparent border-b border-gold/40 w-full text-xl font-light text-white text-center focus:outline-none">
+                    </div>
+                </div>
+                <div class="flex flex-col gap-3">
+                    <div class="bg-gold/5 p-3 border border-gold/10 rounded-lg flex flex-col justify-center h-full">
+                        <label class="text-[9px] text-gold/70 tracking-widest uppercase mb-1">Body Fat %</label>
+                        <div id="mBodyFat" class="text-xl font-light text-white">--%</div>
+                    </div>
+                    <div class="bg-gold/5 p-3 border border-gold/10 rounded-lg flex flex-col justify-center h-full">
+                        <label class="text-[9px] text-gold/70 tracking-widest uppercase mb-1">Lean Mass</label>
+                        <div id="mLeanMass" class="text-xl font-light text-white">--</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="absolute left-[740px] top-[340px] w-[500px] h-[230px] glass border border-gold/20 rounded-2xl shadow-2xl overflow-hidden group cursor-pointer" onclick="openBannerPopup()">
+            <div id="bannerTrack" class="flex w-full h-full transition-transform duration-1000 ease-in-out"></div>
+            <div class="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/80 via-transparent to-black/20"></div>
+            <div class="absolute top-4 left-6 flex items-center gap-2 pointer-events-none">
+                <div class="w-1.5 h-1.5 rounded-full bg-gold animate-pulse"></div>
+                <span class="text-[0.6rem] tracking-[0.4em] text-gold/80 uppercase font-light">System Announcements</span>
+            </div>
+            <div id="bannerDots" class="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 pointer-events-none"></div>
+        </div>
+
+    </div>
+
+    <!-- LIGHTBOX POPUP -->
+    <div id="bannerPopup" class="fixed inset-0 z-[1001] flex items-center justify-center bg-black/90 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-500">
+        <div id="popupContent" class="relative w-[90vw] max-w-[1200px] h-[70vh] rounded-3xl overflow-hidden transform scale-75 transition-all duration-500">
+            
+            <!-- Image Track -->
+            <div id="popupTrack" class="flex w-full h-full transition-transform duration-1000"></div>
+            
+            <!-- Close Button (Top Right) -->
+            <button onclick="closeBannerPopup(event)" class="absolute top-6 right-6 w-12 h-12 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-6 h-6 transition-transform duration-300 group-hover:rotate-90" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+
+            <!-- Previous Button (Left) -->
+            <button onclick="prevPopupImage(event)" class="absolute left-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-7 h-7 transition-transform duration-300 group-hover:-translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                </svg>
+            </button>
+
+            <!-- Next Button (Right) -->
+            <button onclick="nextPopupImage(event)" class="absolute right-6 top-1/2 -translate-y-1/2 w-14 h-14 rounded-full glass border border-gold/40 text-gold hover:bg-gold hover:text-black transition-all duration-300 flex items-center justify-center group z-10">
+                <svg class="w-7 h-7 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </button>
+
+            <!-- Dots Indicator -->
+            <div id="popupDots" class="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-3 z-10"></div>
+
+        </div>
+    </div>
+
+
+
+    <script>
+        /* --- 1. EDITABLE SETTINGS --- */
+        const BANNER_IMAGES = [ 
+            "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200",      
+            "https://images.unsplash.com/photo-1550745165-9bc0b252726f?q=80&w=1200",
+            "https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=1200"
+        ];
+        const LOGO_DESTINATION = { top: "5px", left: "130px", scale: "0.55" };
+
+        /* --- 2. ENTRANCE & SPLASH LOGIC --- */
+        window.onload = async () => {
+    // 1. Splash & Logo Animation
+    setTimeout(() => {
+        document.getElementById('splashBackground').style.opacity = '0';
+        const logo = document.getElementById('mainLogoContainer');
+        logo.style.top = LOGO_DESTINATION.top;
+        logo.style.left = LOGO_DESTINATION.left;
+        logo.style.transform = `translate(-50%, 0) scale(${LOGO_DESTINATION.scale})`;
+        document.getElementById('logoText').style.opacity = '1';
+        
+        const dash = document.getElementById('memberDashboard');
+        dash.classList.remove('invisible', 'opacity-0');
+        dash.classList.add('opacity-100');
+        
+        updateOccupancyUI(65);
+        startClock();
+    }, 1000);
+
+    // 2. DATABASE CONNECTION: Fetch User Data
+    const { data: { user } } = await supabaseClient.auth.getUser();
+
+    if (user) {
+        // Fetch profile from your 'users' table
+        const { data: profile, error } = await supabaseClient
+            .from('users')
+            .select('*')
+            .eq('user_id', user.id)
+            .single();
+
+        if (profile) {
+            // Update the "Member Identity" Card
+            const identityCard = document.querySelector('.space-y-2.font-light');
+            identityCard.innerHTML = `
+                <p class="flex justify-between">NAME: <span class="text-green-500 uppercase">${profile.full_name}</span></p>
+                <p class="flex justify-between">STATUS: <span class="text-green-500 uppercase">STABLE</span></p>
+                <p class="flex justify-between">ID: <span class="text-white">#LUNE-${profile.id.toString().padStart(3, '0')}</span></p>
+                <p class="flex justify-between">EMAIL: <span class="text-white uppercase">${profile.email}</span></p>
+            `;
+        }
+    } else {
+        // No user found? Kick them back to login
+        window.location.href = '../SS/LOG-IN PAGE/index.html';
+    }
+};
+
+        /* --- 3. BANNER SLIDER LOGIC --- */
+        let currentSlide = 0;
+        let popupSlide = 0;
+
+        function initSlider() {
+            const track = document.getElementById('bannerTrack');
+            const pTrack = document.getElementById('popupTrack');
+            const dots = document.getElementById('bannerDots');
+            const pDots = document.getElementById('popupDots');
+
+            BANNER_IMAGES.forEach((url, i) => {
+                // Banner thumbnails
+                const img = document.createElement('div');
+                img.className = "min-w-full h-full bg-cover bg-center";
+                img.style.backgroundImage = `url('${url}')`;
+                track.appendChild(img.cloneNode(true));
+
+                // Popup images
+                const popupImg = document.createElement('div');
+                popupImg.className = "min-w-full h-full bg-cover bg-center";
+                popupImg.style.backgroundImage = `url('${url}')`;
+                pTrack.appendChild(popupImg);
+
+                // Banner dots
+                const dot = document.createElement('div');
+                dot.className = `w-1.5 h-1.5 rounded-full border border-gold/50 transition-all duration-300 ${i === 0 ? 'bg-gold w-4' : 'bg-white/20'}`;
+                dots.appendChild(dot.cloneNode(true));
+
+                // Popup dots
+                const pDot = document.createElement('div');
+                pDot.className = `w-2 h-2 rounded-full border border-gold/50 transition-all duration-300 cursor-pointer hover:bg-gold/50 ${i === 0 ? 'bg-gold w-6' : 'bg-white/20'}`;
+                pDot.onclick = (e) => { 
+                    e.stopPropagation(); 
+                    goToPopupSlide(i); 
+                };
+                pDots.appendChild(pDot);
+            });
+        }
+
+        // Auto-rotate banner
+        setInterval(() => {
+            currentSlide = (currentSlide + 1) % BANNER_IMAGES.length;
+            document.getElementById('bannerTrack').style.transform = `translateX(-${currentSlide * 100}%)`;
+            updateBannerDots();
+        }, 4000);
+
+        function updateBannerDots() {
+            const dots = document.querySelectorAll('#bannerDots > div');
+            dots.forEach((dot, i) => {
+                if (i === currentSlide) {
+                    dot.className = 'w-4 h-1.5 rounded-full border border-gold/50 bg-gold transition-all duration-300';
+                } else {
+                    dot.className = 'w-1.5 h-1.5 rounded-full border border-gold/50 bg-white/20 transition-all duration-300';
+                }
+            });
+        }
+
+        function updatePopupDots() {
+            const dots = document.querySelectorAll('#popupDots > div');
+            dots.forEach((dot, i) => {
+                if (i === popupSlide) {
+                    dot.className = 'w-6 h-2 rounded-full border border-gold/50 bg-gold transition-all duration-300 cursor-pointer hover:bg-gold/50';
+                } else {
+                    dot.className = 'w-2 h-2 rounded-full border border-gold/50 bg-white/20 transition-all duration-300 cursor-pointer hover:bg-gold/50';
+                }
+            });
+        }
+
+        function goToPopupSlide(index) {
+            popupSlide = index;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        function openBannerPopup() {
+            // Sync popup with current banner slide
+            popupSlide = currentSlide;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+
+            const p = document.getElementById('bannerPopup');
+            p.classList.replace('opacity-0', 'opacity-100');
+            p.classList.replace('pointer-events-none', 'pointer-events-auto');
+            document.getElementById('popupContent').classList.replace('scale-75', 'scale-100');
+        }
+
+        function closeBannerPopup(e) {
+            e.stopPropagation();
+            const p = document.getElementById('bannerPopup');
+            p.classList.replace('opacity-100', 'opacity-0');
+            p.classList.replace('pointer-events-auto', 'pointer-events-none');
+            document.getElementById('popupContent').classList.replace('scale-100', 'scale-75');
+        }
+
+        function nextPopupImage(e) {
+            e.stopPropagation();
+            popupSlide = (popupSlide + 1) % BANNER_IMAGES.length;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        function prevPopupImage(e) {
+            e.stopPropagation();
+            popupSlide = (popupSlide - 1 + BANNER_IMAGES.length) % BANNER_IMAGES.length;
+            document.getElementById('popupTrack').style.transform = `translateX(-${popupSlide * 100}%)`;
+            updatePopupDots();
+        }
+
+        // Keyboard controls for popup
+        document.addEventListener('keydown', (e) => {
+            const popup = document.getElementById('bannerPopup');
+            const isOpen = popup.classList.contains('opacity-100');
+            
+            if (isOpen) {
+                if (e.key === 'Escape') closeBannerPopup(e);
+                if (e.key === 'ArrowRight') nextPopupImage(e);
+                if (e.key === 'ArrowLeft') prevPopupImage(e);
+            }
+        });
+
+        /* --- 4. VISUAL ENGINE (STARS & GLOW) --- */
+        const canvas = document.getElementById('starCanvas');
+        const ctx = canvas.getContext('2d');
+        const glow = document.getElementById('cursorGlow');
+        let mX = 0, mY = 0, bX = 0, bY = 0;
+
+        window.addEventListener('mousemove', (e) => { mX = e.clientX; mY = e.clientY; glow.style.opacity = "1"; });
+
+        function animateGlow() {
+            bX += (mX - bX) * 0.08; bY += (mY - bY) * 0.08;
+            glow.style.left = bX + 'px'; glow.style.top = bY + 'px';
+            requestAnimationFrame(animateGlow);
+        }
+
+        let stars = [];
+        function initStars() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            stars = Array.from({length: 120}, () => ({
+                x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+                s: Math.random() * 1.5, v: Math.random() * 0.4 + 0.1, o: Math.random()
+            }));
+        }
+        function drawStars() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#D4AF37";
+            stars.forEach(p => {
+                ctx.globalAlpha = p.o;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2); ctx.fill();
+                p.y -= p.v; if (p.y < 0) p.y = canvas.height;
+            });
+            requestAnimationFrame(drawStars);
+        }
+
+        /* --- 5. UTILITY FUNCTIONS (CLOCK & OCCUPANCY) --- */
+        function startClock() {
+            const t = document.getElementById('timeDisplay');
+            const d = document.getElementById('dateDisplay');
+            setInterval(() => {
+                const now = new Date();
+                t.innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                d.innerText = now.toLocaleDateString('en-GB');
+            }, 1000);
+        }
+
+        function updateOccupancyUI(percent) {
+            const circle = document.getElementById('occupancyCircle');
+            const circumference = 238.7;
+            circle.style.strokeDashoffset = circumference - (percent / 100) * circumference;
+            document.getElementById('occupancyText').innerText = percent;
+        }
+
+        function updateMetrics() {
+            // Placeholder function
+            console.log('Metrics updated');
+        }
+
+        // Initialize Core Engines
+        initStars(); 
+        drawStars(); 
+        animateGlow(); 
+        initSlider();
+        window.addEventListener('resize', initStars);
+
+    async function updateMetrics() {
+    const height = document.getElementById('mHeight').value;
+    const weight = document.getElementById('mWeight').value;
+    
+    // Get current user
+    const { data: { user } } = await supabaseClient.auth.getUser();
+
+    if (!user) return alert("Session expired.");
+
+    // Update the 'users' table (assuming you add height/weight columns there)
+    const { error } = await supabaseClient
+        .from('users')
+        .update({ 
+            height: height, 
+            weight: weight 
+        })
+        .eq('user_id', user.id);
+
+    if (error) {
+        alert("Error updating metrics: " + error.message);
+    } else {
+        // Calculate placeholder Body Fat (Simple formula example)
+        const bmi = (weight / ((height * 0.3048) ** 2)).toFixed(1);
+        document.getElementById('mBodyFat').innerText = bmi + "%";
+        alert("Metrics synchronized with Lune OS.");
+    }
+}
+
+
+async function logout() {
+    await supabaseClient.auth.signOut();
+    window.location.href = '../SS/LOG-IN PAGE/index.html';
+}
+    </script>
+</body>
+</html>
